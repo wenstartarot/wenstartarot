@@ -715,7 +715,7 @@ applyTheme();
 $('brandName').textContent=B.brand||'';$('brandEn').textContent=B.brandEn||'';
 $('brandBtn').onclick=()=>go('home');
 ['lineTop','lineFloat'].forEach(id=>{const a=$(id);if(B.line)a.href=B.line;else a.style.display='none';});
-$('foot').textContent=(B.footer||B.brand||'')+(B.brandEn?'\n'+B.brandEn:'');
+$('foot').textContent=(B.footer||B.brand||'')+(B.brandEn?'\nIG : '+B.brandEn:'')+'\n聯絡 Email：pinkpanther042600@gmail.com';
 (function(){const h=window.__START||(location.hash||'').slice(1);if(/^demo-/.test(h)){$('main').innerHTML=demoHTML(h.slice(5));afterRender(h);return;}const m=h.match(/^(\d+)-1$/);go(m&&SVCS[+m[1]]?h:'home');})();
 </script>
 </body>
