@@ -370,13 +370,15 @@ const STEPN=['選方案','填資料','匯款・送出'];
 function stepsBar(cur){return `<div class="steps">${STEPN.map((t,k)=>`<span class="${k+1<cur?'done':k+1===cur?'on':''}">${t}</span>`).join('')}</div>`;}
 function plan(i){const s=SVCS[i],st=S(i);return st.plan==null?null:s.plans[st.plan];}
 function isCart(i){const s=SVCS[i];return s.type==='ritual'&&!!s.qty;}
+function isBundle(p){return /含\d+顆/.test(p.tag||'');}
 function candlesOf(p){return /重燃愛火/.test(p.name)?2:1;}
 function cartOf(i){const st=S(i);return st.cart||(st.cart={});}
-function cartTotal(i){const c=cartOf(i);return SVCS[i].plans.reduce((t,p,k)=>t+(c[k]||0)*candlesOf(p),0);}
-function cartText(i){const c=cartOf(i);return SVCS[i].plans.map((p,k)=>[p,c[k]||0]).filter(x=>x[1]>0).map(x=>x[0].name+' × '+x[1]).join('、');}
+function cartTotal(i){const c=cartOf(i);return SVCS[i].plans.reduce((t,p,k)=>t+(isBundle(p)?0:(c[k]||0)),0);}
+function cartText(i){const c=cartOf(i);return SVCS[i].plans.map((p,k)=>[p,isBundle(p)?0:(c[k]||0)]).filter(x=>x[1]>0).map(x=>x[0].name+' × '+x[1]).join('、');}
 function amount(i){
-  if(isCart(i)){const t=cartTotal(i);if(!t)return 0;const ps=SVCS[i].plans;const pair=ps.find(p=>candlesOf(p)===2),unit=ps.find(p=>candlesOf(p)===1);const tier={2:pair?(+pair.price||0):0,3:2488};return tier[t]||t*(+unit.price||0);}
-  const p=plan(i);if(!p)return 0;return (+p.price||0)*(SVCS[i].type==='ritual'&&SVCS[i].qty?S(i).qty:1);
+  const p=plan(i);if(!p)return 0;
+  if(isCart(i)&&!isBundle(p)){const t=cartTotal(i);if(!t)return 0;const tier={2:1600,3:2488};return tier[t]||t*888;}
+  return (+p.price||0);
 }
 function stepHTML(i,step){
   const s=SVCS[i];if(!s)return homeHTML();
@@ -389,10 +391,10 @@ function step1(i){
   let h=`<section class="view"><button class="backlink" onclick="go('home')">← 回首頁</button>${stepsBar(1)}<div class="sec" style="padding-top:22px"><div class="sec-head"><span class="tag">${esc(s.en||'SERVICE')} ｜ ${esc(s.name)}</span><h2>${esc(s.stepTitle||'選擇方案')}</h2>${s.desc?`<p class="hint">${esc(s.desc)}</p>`:''}</div>`;
   if(s.type==='ritual'&&s.moon)h+=moonHeroHTML();
   h+=s.plans.map((p,k)=>{
-    const cart=isCart(i),n=cart?(cartOf(i)[k]||0):0,on=cart?n>0:st.plan===k;
+    const bundle=isCart(i)&&isBundle(p),cart=isCart(i)&&!bundle,n=cart?(cartOf(i)[k]||0):0,on=cart?n>0:st.plan===k;
     const click=cart?'':`onclick="pickPlan(${i},${k})"`;
     const stepper=cart?`<div class="cartrow"><span>數量</span><div class="stepper"><button onclick="chCart(${i},${k},-1)">−</button><span class="qn">${n}</span><button onclick="chCart(${i},${k},1)">＋</button></div></div>`:'';
-    return `<div class="opt ${on?'sel':''}${p.img?' has-img':''}" ${click}>${p.tag?`<span class="badge top">${esc(p.tag)}</span>`:''}${p.img?`<img class="on-img" src="${p.img}" alt="${esc(p.name)}">`:''}<div class="on-t">${esc(p.name)}${(s.anims||[]).includes('tarot')&&p.cards?`<span class="badge">抽 ${p.cards} 張牌</span>`:''}</div>${p.desc?`<div class="on-d">${esc(p.desc)}</div>`:''}<div class="on-p">${fmt(p.price)}${cart?'<small style="font-size:12px;color:var(--mute)"> ／顆</small>':(s.type==='ritual'&&s.qty?'<small style="font-size:12px;color:var(--mute)"> ／份</small>':'')}</div>${stepper}</div>${!cart&&st.plan===k?animBox(i,p):''}`;
+    return `<div class="opt ${on?'sel':''}${p.img?' has-img':''}" ${click}>${p.tag?`<span class="badge top">${esc(p.tag)}</span>`:''}${p.img?`<img class="on-img" src="${p.img}" alt="${esc(p.name)}">`:''}<div class="on-t">${esc(p.name)}${(s.anims||[]).includes('tarot')&&p.cards?`<span class="badge">抽 ${p.cards} 張牌</span>`:''}</div>${p.desc?`<div class="on-d">${esc(p.desc)}</div>`:''}<div class="on-p">${fmt(p.price)}${cart?'<small style="font-size:12px;color:var(--mute)"> ／顆</small>':(s.type==='ritual'&&s.qty&&!bundle?'<small style="font-size:12px;color:var(--mute)"> ／份</small>':'')}</div>${stepper}</div>${!cart&&st.plan===k?animBox(i,p):''}`;
   }).join('');
   if(isCart(i)&&cartTotal(i)>0)h+=`<div class="cartsum">共 ${cartTotal(i)} 顆：${esc(cartText(i))}<b>${fmt(amount(i))}</b>${cartTotal(i)===2?'<small>（2 顆優惠價）</small>':cartTotal(i)===3?'<small>（3 顆優惠價）</small>':''}</div>`;
   if(s.type==='ritual'&&s.moon)h+=`<div class="sec" style="padding-top:22px"><div class="sec-head"><span class="tag">選擇吉日</span><p class="hint">新月與滿月都是吉日，選最近、最順的日子即可。</p></div><div class="dates">${datesHTML(i)}</div><div class="swipe">← 左右滑動看更多吉日 →</div></div>`;
@@ -410,7 +412,7 @@ function animBox(i,p){
   if(a.includes('astro'))h+=`${a.length>1?'<div class="sublabel">＋ 西洋占星星盤解析</div>':''}<div class="astage"></div>`;
   return h+'</div>';
 }
-function pickPlan(i,k){const st=S(i);if(st.plan===k)return;st.plan=k;st.qty=1;go(i+'-1');setTimeout(()=>{const el=document.querySelectorAll('.opt')[k];if(el)el.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});},60);}
+function pickPlan(i,k){const st=S(i);if(st.plan===k)return;st.plan=k;st.qty=1;st.cart={};go(i+'-1');setTimeout(()=>{const el=document.querySelectorAll('.opt')[k];if(el)el.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});},60);}
 function chQty(i,d){const st=S(i);st.qty=Math.max(1,Math.min(20,st.qty+d));document.querySelector('.qn').textContent=st.qty;}
 
 function chCart(i,k,d){
@@ -468,7 +470,7 @@ function formCheck(i){const b=$('f-next');if(!b)return;const m=formMissing(i);b.
 function step3(i){
   const s=SVCS[i],st=S(i),p=plan(i),amt=amount(i);
   if(!p||formMissing(i))return step1(i);
-  let rows=`<div class="payrow"><span class="k">服務</span><span class="v">${esc(s.name)}</span></div><div class="payrow"><span class="k">方案</span><span class="v">${esc(isCart(i)?cartText(i):p.name)}</span></div>`;
+  let rows=`<div class="payrow"><span class="k">服務</span><span class="v">${esc(s.name)}</span></div><div class="payrow"><span class="k">方案</span><span class="v">${esc(isCart(i)&&!isBundle(p)?cartText(i):p.name)}</span></div>`;
   if(s.type==='ritual'&&s.moon){const e=moonList()[st.date];rows+=`<div class="payrow"><span class="k">日期</span><span class="v">${fmtFull(e.date)} ${e.phase==='new'?'新月':'滿月'}</span></div>`;}
   rows+=`<div class="payrow"><span class="k">費用</span><span class="v amt">${fmt(amt)}</span></div>`;
   let n=0,h=`<section class="view"><button class="backlink" onclick="go('${i}-2')">← 上一步，修改資料</button>${stepsBar(3)}<div class="sec" style="padding-top:22px"><div class="sec-head"><span class="tag">STEP 03 ｜ 匯款與送出</span><h2>完成匯款，再送出給${esc(B.short||'我')}</h2><p class="hint">依序完成以下步驟，${esc(B.short||'我')}收到後會對帳並為你安排 🔮</p></div><div class="paycard">${rows}</div>`;
@@ -491,7 +493,7 @@ function step3(i){
 function payReason(i){const st=S(i);if(!/^\d{5}$/.test(st.f._last5||''))return '請填寫匯款帳號後五碼（5 個數字）';if(!String(st.f._bank||'').trim())return '請填寫匯款銀行';if(!st.chk)return '請勾選「我已完成匯款」';return '';}
 function buildMsg(i){
   const s=SVCS[i],st=S(i),p=plan(i);
-  let m=`🔮 ${B.brand}｜${s.name}預約\n【方案】${isCart(i)?cartText(i):p.name}（${fmt(amount(i))}）\n`;
+  let m=`🔮 ${B.brand}｜${s.name}預約\n【方案】${isCart(i)&&!isBundle(p)?cartText(i):p.name}（${fmt(amount(i))}）\n`;
   if(s.type==='ritual'&&s.moon){const e=moonList()[st.date];m+=`【日期】${fmtFull(e.date)} ${e.sign}座${e.phase==='new'?'新月':'滿月'}\n`;}
   m+='━━━━━━━━━━━\n';
   fieldsOf(i).forEach(f=>{if(f.sub){m+=`\n── ${f.sub.replace(/^\S+\s/,'')} ──\n`;return;}const v=String(st.f[f.k]||'').trim();if(!v&&!f.req)return;m+=f.ta?`${f.l}：\n${v||'（待填）'}\n`:`${f.l}：${v||'（待填）'}\n`;});
