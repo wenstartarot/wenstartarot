@@ -435,13 +435,9 @@ function chCart(i,k,d){
   const y=window.scrollY;go(i+'-1');window.scrollTo(0,y);
 }
 /* 預約時段：台灣時間每天 18:00 後當天時段全部截止 */
-function taipeiHour(){
-  const h=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',hour:'numeric',hour12:false}).formatToParts(new Date()).find(x=>x.type==='hour').value;
-  return +h%24;
-}
+/* 可以約的時間：固定顯示，不自動依時間變動 */
 function slotList(){
-  const all=['19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30'];
-  return taipeiHour()>=18?[]:all;
+  return ['19:00','19:30','20:00','20:30','21:00','21:30','22:00','22:30'];
 }
 /* 第 2 步：表單 */
 function fieldsOf(i){
@@ -449,7 +445,7 @@ function fieldsOf(i){
   const contact={k:'contact',l:'你的 IG 帳號',req:1,tip:`${B.short||'我'}收到後會用 IG 私訊聯絡你。IG 帳號在你的個人檔案頁最上方（@ 後面那串）可以看到，請確認帳號沒有打錯，雯芯才找得到你喔。`,ph:'例：@your_ig_account'};
   if(s.type==='reading'){
     F.push({k:'name',l:'姓名或綽號',req:1},{k:'gender',l:'性別',req:1,ph:'例：女'},contact);
-    if((s.anims||[]).includes('tarot'))F.push({k:'slot',l:'可以約的時間',req:1,slots:slotList(),closed:!slotList().length,tip:'請點選你方便的時間'});
+    if((s.anims||[]).includes('tarot'))F.push({k:'slot',l:'可以約的時間',req:1,slots:slotList(),tip:'請點選你方便的時間'});
     if(s.birth)F.push({k:'birth',l:'出生年月日',req:1,ph:'國曆，例：1995/03/15'},{k:'btime',l:'出生時間',ph:'例：14:30，不知道可留空'});
     F.push({k:'bg',l:'事情的經過／阻礙',req:1,ta:1},{k:'q',l:'想知道什麼未來方向',req:1,ta:1});
     if(s.love)F.push({sub:'💕 感情補充題問區',small:'沒有對象可不填'},{k:'pname',l:'對象姓名或綽號'},{k:'pgender',l:'對象性別'},{k:'pstatus',l:'目前感情狀況',sel:['單身','暗戀中','曖昧中','交往中','分手／復合考慮中']});
@@ -474,7 +470,7 @@ function step2(i){
     if(f.sub)return `<div class="form-sub">${esc(f.sub)}${f.small?`<small>${esc(f.small)}</small>`:''}</div>`;
     const v=esc(st.f[f.k]||''),lab=`<label>${esc(f.l)}${f.req?'<span class="req">必填</span>':'<span class="opt-t">選填</span>'}</label>${f.tip?`<div class="tip">${esc(f.tip)}</div>`:''}`;
     const on=`oninput="setF(${i},'${f.k}',this.value)"`;
-    if(f.slots&&f.closed)return `<div class="field">${lab}<div class="note-box" style="margin:0">今天的預約時段已於台灣時間 18:00 截止，請明天再來預約。</div></div>`;
+    if(f.slots&&f.closed)return `<div class="field">${lab}<div class="note-box" style="margin:0">今天的預約時段已截止，請明天再來預約。</div></div>`;
     if(f.slots)return `<div class="field">${lab}<div class="slots">${f.slots.map(t=>`<button type="button" class="slot ${st.f[f.k]===t?'on':''}" onclick="pickSlot(${i},'${f.k}','${t}',this)">${t}</button>`).join('')}</div></div>`;
     if(f.sel)return `<div class="field">${lab}<select onchange="setF(${i},'${f.k}',this.value)"><option value="">請選擇</option>${f.sel.map(o=>`<option ${st.f[f.k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
     if(f.ta)return `<div class="field">${lab}<textarea ${on} placeholder="${esc(f.ph||'')}">${v}</textarea></div>`;
@@ -554,10 +550,11 @@ function sunLon(jd){const T=(jd-2451545)/36525,L0=norm360(280.46646+36000.76983*
 const SIGNS=['牡羊','金牛','雙子','巨蟹','獅子','處女','天秤','天蠍','射手','摩羯','水瓶','雙魚'];
 function upcomingAll(n){
   const now=new Date(),k0=Math.round(((now.getFullYear()+now.getMonth()/12)-2000)*12.3685)-2,out=[];
-  for(let k=k0;out.length<n*2+4;k++)for(const off of [0,.5]){const jd=moonPhaseJDE(k+off),d=new Date((jd-2440587.5)*86400000);if(d>now)out.push({date:d,phase:off?'full':'new',sign:SIGNS[Math.floor(norm360(sunLon(jd)+(off?180:0))/30)]});}
+  for(let k=k0;out.length<n*2+4;k++)for(const off of [0,.5]){const jd=moonPhaseJDE(k+off),d=new Date((jd-2440587.5)*86400000);if(tpDay(d)>=tpDay(now))out.push({date:d,phase:off?'full':'new',sign:SIGNS[Math.floor(norm360(sunLon(jd)+(off?180:0))/30)]});}
   return out.sort((a,b)=>a.date-b.date).slice(0,n);
 }
 let _ml=null;function moonList(){return _ml||(_ml=upcomingAll(6));}
+function tpDay(d){const p=tpParts(d);return p.y+'-'+p.m+'-'+p.d;}
 function tpParts(d){const f=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}),p={};f.formatToParts(d).forEach(x=>p[x.type]=x.value);const wd=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',weekday:'short'}).format(d).replace('週','').replace('星期','');return {y:p.year,m:p.month,d:p.day,hh:p.hour==='24'?'00':p.hour,mm:p.minute,wd};}
 function fmtFull(d){const p=tpParts(d);return `${p.y}/${p.m}/${p.d}（${p.wd}）`;}
 function moonSVG(type){const defs='<defs><radialGradient id="mg" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="65%" stop-color="var(--hl)"/><stop offset="100%" stop-color="var(--btn)"/></radialGradient><filter id="mb"><feGaussianBlur stdDeviation="4"/></filter></defs>';
